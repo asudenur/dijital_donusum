@@ -1,0 +1,44 @@
+version: "3.8"
+services:
+  ganache:
+    image: trufflesuite/ganache:latest
+    command: ["--host","0.0.0.0","--chain.chainId","1337","--wallet.totalAccounts","10","--miner.blockTime","1"]
+    ports:
+      - "8545:8545"
+    networks:
+      - certnet
+    volumes:
+      - ganache_data:/data
+
+  hardhat:
+    image: node:20
+    working_dir: /workspace
+    volumes:
+      - ./dapp:/workspace
+    depends_on:
+      - ganache
+    networks:
+      - certnet
+    command: >
+      bash -lc "cd /workspace && npm ci && npx hardhat compile && sleep infinity"
+    # sleep infinity ile container çalışır durumda kalır; içine exec ile bağlanacağız
+
+  client:
+    image: node:20
+    working_dir: /app
+    volumes:
+      - ./client:/app
+    environment:
+      RPC_URL: http://ganache:8545
+    depends_on:
+      - hardhat
+    networks:
+      - certnet
+    command: ["bash","-lc","cd /app && npm ci && npm run start"]
+
+networks:
+  certnet:
+    name: certnet
+
+volumes:
+  ganache_data:
